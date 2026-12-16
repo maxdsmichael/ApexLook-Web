@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; connect-src 'self' https://storage.googleapis.com https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>ApexLook • Head tracking</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="theme.css" />
+    <script src="vendor/peer.js" defer></script>
+    <script type="module" src="phone.mjs"></script>
+  </head>
+  <body class="phone">
+    <video id="source" muted playsinline autoplay></video>
+    <main>
+      <header>
+        <strong><img src="icon.svg" width="36" alt="" />ApexLook</strong
+        ><span class="pill" id="seat">Preview</span>
+      </header>
+      <canvas id="head" aria-label="Head orientation"></canvas>
+      <div>
+        <section id="welcome">
+          <div class="label" id="intro">PHONE TRACKER</div>
+          <h1 id="headline">Look around naturally.</h1>
+          <p id="about">
+            Try head tracking on this phone. To play, scan the QR code from your Windows receiver.
+          </p>
+          <button id="start">Try tracking</button>
+          <p class="fine" id="privacy">
+            Camera frames stay here. The model downloads from Google. Pairing uses PeerJS for signaling
+            and sends angles and status directly to your PC.
+          </p>
+        </section>
+        <section id="controls" hidden>
+          <div class="bar" id="info">
+            <div>
+              <div class="label" id="profile">DRIVE</div>
+              <p id="status" role="status">Find your face</p>
+            </div>
+            <button id="dim" class="small">Dim</button>
+          </div>
+          <div class="meter">
+            <span>YAW<b id="yaw">–</b></span
+            ><span>PITCH<b id="pitch">–</b></span
+            ><span>ROLL<b id="roll">–</b></span>
+          </div>
+          <div id="actions">
+            <div class="row">
+              <button id="center">Center · 2s</button><button id="pause" class="secondary">Pause</button>
+            </div>
+            <div class="row">
+              <button id="setup" class="secondary">Calibrate</button
+              ><button id="tune" class="secondary" aria-expanded="false">Tune</button>
+            </div>
+          </div>
+          <div id="wizard" hidden>
+            <div class="label" id="progress"></div>
+            <h2 id="direction"></h2>
+            <p id="guide"></p>
+            <div class="row">
+              <button id="capture">Capture · 2s</button
+              ><button id="cancel" class="secondary">Cancel</button>
+            </div>
+          </div>
+          <div id="tuning" hidden>
+            <div class="bar">
+              <h2 id="tuneHeading">Drive</h2>
+              <button class="small" id="reset">Reset</button>
+            </div>
+            <div id="sliders"></div>
+            <p class="fine">
+              Precision halves the horizontal and vertical range for small adjustments. The curve keeps
+              motion calmer near center.
+            </p>
+          </div>
+          <div class="row"><button id="stop">Stop camera</button></div>
+        </section>
+        <p id="noticePhone" role="alert" hidden></p>
+      </div>
+      <footer>
+        <span>APEXLOOK WEB</span
+        ><a
+          href="https://github.com/maxdsmichael/ApexLook-Web#quick-start"
+          target="_blank"
+          rel="noreferrer"
+          >PC setup ↗</a
+        ><a href="THIRD_PARTY.md" target="_blank" rel="noreferrer">Licenses</a>
+      </footer>
+    </main>
+    <button id="rest" hidden><b id="dimStatus"></b><span>Tap to wake</span></button>
+  </body>
+</html>

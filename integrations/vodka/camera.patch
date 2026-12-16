@@ -1,0 +1,115 @@
+diff --git a/crates/larp-hle/src/mouselook.rs b/crates/larp-hle/src/mouselook.rs
+--- a/crates/larp-hle/src/mouselook.rs
++++ b/crates/larp-hle/src/mouselook.rs
+@@ -21,6 +21,8 @@
+ //! menu item under it is selected, and the map's cursor follows it, a drag
+ //! pans the map and the wheel zooms about it. Not ported: the vehicle
+ //! camera's auto-centre.
++
++pub(crate) mod apexlook;
+ 
+ use std::cell::RefCell;
+ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+@@ -234,6 +236,7 @@
+                 invert_y,
+                 "mouse aiming: 1:1 through the title's look (released on its menus, F10 and the weapon wheel)"
+             );
++            apexlook::install();
+             start_raw_input_thread();
+             // SAFETY: as this function.
+             if menus {
+@@ -313,7 +316,10 @@
+     let inv_y = INVERT_Y.load(Ordering::Relaxed);
+     let scale = [sens * sx, if inv_y { sens * sy } else { -sens * sy }];
+     let (dx, dy) = take_delta(block as usize, now_ms, scale);
+-    if dx == 0 && dy == 0 {
++    // The head contributes radians directly, independent of the mouse
++    // gain, zoom, inversion and input device selection.
++    let [head_h, head_p] = apexlook::delta(block as usize, now_ms);
++    if dx == 0 && dy == 0 && head_h == 0.0 && head_p == 0.0 {
+         return;
+     }
+     let _ = std::panic::catch_unwind(|| {
+@@ -321,8 +327,8 @@
+         unsafe {
+             // RAGE axes: mouse right turns clockwise (heading down), mouse
+             // up (dy < 0) raises the pitch.
+-            let dh = -(dx as f32) * sens * sx;
+-            let dp = if inv_y { dy as f32 } else { -(dy as f32) } * sens * sy;
++            let dh = -(dx as f32) * sens * sx + head_h;
++            let dp = (if inv_y { dy as f32 } else { -(dy as f32) }) * sens * sy + head_p;
+             let heading = (block as *mut u8).cast::<f32>();
+             let pitch = (block as *mut u8).add(0x04).cast::<f32>();
+             let (h, p) = (heading.read_unaligned(), pitch.read_unaligned());
+diff --git a/crates/larp-hle/src/modules/gameinput/mnk.rs b/crates/larp-hle/src/modules/gameinput/mnk.rs
+--- a/crates/larp-hle/src/modules/gameinput/mnk.rs
++++ b/crates/larp-hle/src/modules/gameinput/mnk.rs
+@@ -2422,6 +2422,7 @@
+     let mut pid = 0;
+     unsafe { wm::GetWindowThreadProcessId(hwnd, &mut pid) };
+     if MENU_OPEN.load(Relaxed) || hwnd.is_null() || pid != std::process::id() {
++        crate::mouselook::apexlook::context(Seat::None, true, false, None);
+         crate::mouselook::set_captured(hwnd, false);
+         crate::mouselook::set_right_stick_override(false);
+         crate::mouselook::set_stick_routed(false);
+@@ -2495,7 +2496,11 @@
+     let rs_mouse = native_eligible && rs_mouse_held;
+     crate::mouselook::set_right_stick_override(rs_mouse);
+     let true_cinematic = crate::vehicle::is_true_cinematic_camera_active();
+-    let actual_seat = if in_world { crate::vehicle::seat() } else { Seat::None };
++    let (actual_seat, wheelchair, model) = if in_world {
++        crate::vehicle::seat_details()
++    } else {
++        (Seat::None, false, None)
++    };
+     let context = crate::native_actions::right_stick_context(|| actual_seat);
+     let aiming = b.axes[0].iter().copied().any(&held);
+     let camera_locked = in_world && !unlocked && !radial_wheel
+@@ -2558,6 +2563,13 @@
+     // A stalled camera or an unknown stick mapping cannot establish that
+     // driving ended. Only a known minigame or an explicit override takes WASD.
+     let any_cinematic = crate::vehicle::is_cinematic_camera_active();
++    // Actual occupancy is independent of keyboard-driving preferences.
++    crate::mouselook::apexlook::context(
++        if wheelchair { Seat::None } else { actual_seat },
++        !native || radial_wheel || force_on_foot_mode() || larp_gpu::pipeline::holding_input(),
++        any_cinematic || true_cinematic,
++        model,
++    );
+     let minigame_override = rs_mouse_held || context == StickContext::Minigame;
+     let seat = control_seat(
+         actual_seat, crate::vehicle::keyboard_driving(), force_on_foot_mode() || rs_mouse_held, context,
+diff --git a/crates/larp-hle/src/vehicle.rs b/crates/larp-hle/src/vehicle.rs
+--- a/crates/larp-hle/src/vehicle.rs
++++ b/crates/larp-hle/src/vehicle.rs
+@@ -166,6 +166,9 @@
+ }
+ 
+ fn should_bypass_auto_center() -> bool {
++    // Hold only during a head offset or its short unwind. Do not change
++    // the saved preference or record a synthetic mouse movement.
++    if crate::mouselook::apexlook::holding() { return true; }
+     let mode = AutoCenterMode::from_u8(AUTO_CENTER_MODE.load(Ordering::Relaxed));
+     should_bypass_auto_center_at(mode, LAST_MOUSE_MOVE_US.load(Ordering::Relaxed), now_us())
+ }
+@@ -395,6 +398,11 @@
+ 
+ /// Where the local player sits (`None` on foot, out of play, or unhooked).
+ pub fn seat() -> Seat {
++    seat_details().0
++}
++
++/// Return the on-foot accessibility flag and model type in the same lookup.
++pub(crate) fn seat_details() -> (Seat, bool, Option<u32>) {
+     static LAST: AtomicU8 = AtomicU8::new(0);
+     static LAST_WHEELCHAIR: AtomicBool = AtomicBool::new(false);
+     let base = BASE.load(Ordering::Acquire);
+@@ -436,7 +444,7 @@
+             "vehicle controls: wheelchair detected, keeping on-foot LT/RT aim and shoot"
+         );
+     }
+-    seat
++    (seat, wheelchair, veh_type)
+ }
+ 
+ unsafe fn director_rendering(dir: u64, dominant: u64) -> bool {

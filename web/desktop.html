@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ApexLook • Receiver</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="theme.css" />
+    <script src="vendor/peer.js" defer></script>
+    <script type="module" src="desktop.mjs"></script>
+  </head>
+  <body class="receiver">
+    <main>
+      <header>
+        <strong><img src="icon.svg" width="36" alt="" />ApexLook</strong
+        ><span class="pill" id="seat">Connecting</span>
+      </header>
+      <section class="pairing">
+        <div>
+          <div class="label" id="step">01 / SETUP</div>
+          <h1 id="title">Bring your<br />phone closer.</h1>
+          <p id="message">
+            Connect both devices to the same Wi-Fi. Your phone handles the camera. Only head angles and
+            session status travel between devices.
+          </p>
+          <button id="pair" disabled>Pair a phone</button>
+          <p class="fine" id="notice">
+            Pairing uses PeerJS for online signaling. Keep this tab open while you play.
+          </p>
+        </div>
+        <aside>
+          <canvas id="qr" hidden aria-label="Scan this private code with your phone"></canvas>
+          <div id="art"><img src="icon.svg" alt="" width="112" /></div>
+          <div id="angles" hidden>
+            <span class="label" id="tracking">STANDBY</span>
+            <div class="digits" id="yaw">0°</div>
+            <span class="label">YAW</span>
+            <div class="digits" id="pitch">0°</div>
+            <span class="label">PITCH</span>
+          </div>
+        </aside>
+      </section>
+      <footer>
+        <span>WINDOWS RECEIVER</span
+        ><a href="https://github.com/maxdsmichael/ApexLook-Web" target="_blank" rel="noreferrer"
+          >Guide ↗</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+/node_modules/
+/dist/
+/build/
+/release/
+/target/
+*.log
+*.pdb
+*.exe
+*.zip
+.env*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
